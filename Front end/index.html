@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AQI Intelligence — Air Quality Prediction</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Exo+2:ital,wght@0,300;0,400;0,500;0,700;1,300&family=JetBrains+Mono:wght@300;400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- Animated background -->
+  <canvas id="bgCanvas"></canvas>
+  <div class="bg-grid"></div>
+
+  <!-- Floating orbs -->
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+
+  <!-- ════════════════════════
+       NAVBAR
+  ════════════════════════ -->
+  <nav class="navbar">
+    <div class="nav-logo">
+      <div class="logo-icon">◈</div>
+      <span>AQI<em>Intelligence</em></span>
+    </div>
+    <div class="nav-pills">
+      <div class="npill pulse-dot">● LIVE ML</div>
+      <div class="npill">FLASK API</div>
+      <div class="npill">SCIKIT-LEARN</div>
+    </div>
+    <div class="nav-status" id="apiStatus">
+      <span class="status-dot"></span>API Connecting...
+    </div>
+  </nav>
+
+  <!-- ════════════════════════
+       HERO
+  ════════════════════════ -->
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-eyebrow">Open Elective · Environmental ML Project</div>
+      <h1 class="hero-title">
+        <span class="title-line1">AIR QUALITY</span>
+        <span class="title-line2">INDEX</span>
+        <span class="title-line3">PREDICTOR</span>
+      </h1>
+      <p class="hero-desc">
+        Enter any Indian city to get an instant AI-powered Air Quality prediction with pollutant breakdown, health advice, and model metrics.
+      </p>
+
+      <!-- SEARCH BOX -->
+      <div class="search-container">
+        <div class="search-box">
+          <div class="search-icon">⌖</div>
+          <input
+            type="text"
+            id="cityInput"
+            placeholder="Enter city name (e.g. Delhi, Mumbai, Chennai...)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="btn-search" id="searchBtn" onclick="predict()">
+            <span class="btn-text">PREDICT</span>
+            <span class="btn-icon">→</span>
+          </button>
+        </div>
+        <div class="search-hint">
+          Try: Delhi · Mumbai · Chennai · Bangalore · Kolkata · Hyderabad · Pune · Ahmedabad
+        </div>
+        <div class="error-msg" id="errorMsg"></div>
+      </div>
+    </div>
+
+    <!-- Floating 3D AQI globe decoration -->
+    <div class="globe-wrap">
+      <div class="globe">
+        <div class="globe-ring r1"></div>
+        <div class="globe-ring r2"></div>
+        <div class="globe-ring r3"></div>
+        <div class="globe-core">AQI</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════
+       LOADING
+  ════════════════════════ -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-card">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">Running ML Model...</div>
+      <div class="loading-sub">Analyzing pollutant data</div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════
+       RESULTS SECTION
+  ════════════════════════ -->
+  <section class="results-section hidden" id="resultsSection">
+
+    <!-- AQI HERO CARD -->
+    <div class="result-hero-card" id="heroCard">
+      <div class="rhc-left">
+        <div class="rhc-city" id="rCity">—</div>
+        <div class="rhc-label">Predicted Air Quality Index</div>
+        <div class="rhc-aqi-wrap">
+          <div class="rhc-aqi" id="rAQI">—</div>
+          <div class="rhc-unit">AQI</div>
+        </div>
+        <div class="rhc-category" id="rCategory">—</div>
+        <div class="rhc-health" id="rHealth">—</div>
+      </div>
+      <div class="rhc-right">
+        <!-- AQI Gauge -->
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 200 120">
+            <!-- Background arc segments -->
+            <path d="M 20 100 A 80 80 0 0 1 60 27" fill="none" stroke="#00e676" stroke-width="14" stroke-linecap="round" opacity="0.25"/>
+            <path d="M 60 27 A 80 80 0 0 1 100 20" fill="none" stroke="#c6ff00" stroke-width="14" stroke-linecap="round" opacity="0.25"/>
+            <path d="M 100 20 A 80 80 0 0 1 140 27" fill="none" stroke="#ffab00" stroke-width="14" stroke-linecap="round" opacity="0.25"/>
+            <path d="M 140 27 A 80 80 0 0 1 172 60" fill="none" stroke="#ff6d00" stroke-width="14" stroke-linecap="round" opacity="0.25"/>
+            <path d="M 172 60 A 80 80 0 0 1 180 100" fill="none" stroke="#f44336" stroke-width="14" stroke-linecap="round" opacity="0.25"/>
+            <!-- Active arc -->
+            <path id="gaugeArc" d="M 20 100 A 80 80 0 0 1 20 100" fill="none" stroke="#00e676" stroke-width="14" stroke-linecap="round"/>
+            <!-- Needle -->
+            <line id="gaugeNeedle" x1="100" y1="100" x2="100" y2="30" stroke="white" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
+            <circle cx="100" cy="100" r="6" fill="white"/>
+            <!-- Labels -->
+            <text x="15" y="115" fill="#7a9bbf" font-size="8" font-family="monospace">0</text>
+            <text x="88" y="14" fill="#7a9bbf" font-size="8" font-family="monospace">200</text>
+            <text x="174" y="115" fill="#7a9bbf" font-size="8" font-family="monospace">400</text>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-val" id="gaugeVal">—</div>
+          </div>
+        </div>
+        <div class="model-badge" id="modelBadge">
+          <div class="mb-label">Model Used</div>
+          <div class="mb-name" id="mbName">—</div>
+          <div class="mb-acc" id="mbAcc">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POLLUTANT CARDS -->
+    <div class="section-label">POLLUTANT BREAKDOWN</div>
+    <div class="pollutant-grid" id="pollutantGrid"></div>
+
+    <!-- CHARTS ROW -->
+    <div class="charts-row">
+      <!-- Pollutant Bar Chart -->
+      <div class="chart-card">
+        <div class="chart-title">Pollutant Levels vs Safe Limits</div>
+        <canvas id="pollutantChart"></canvas>
+      </div>
+      <!-- Model Comparison Chart -->
+      <div class="chart-card">
+        <div class="chart-title">ML Model Accuracy Comparison</div>
+        <canvas id="modelsChart"></canvas>
+      </div>
+    </div>
+
+    <!-- METRICS ROW -->
+    <div class="section-label">MODEL EVALUATION METRICS</div>
+    <div class="metrics-grid" id="metricsGrid"></div>
+
+    <!-- FEATURE IMPORTANCE -->
+    <div class="chart-card full-width">
+      <div class="chart-title">Feature Importance (Pollutant Impact on AQI)</div>
+      <canvas id="featChart" style="max-height:220px"></canvas>
+    </div>
+
+    <!-- ALL MODELS TABLE -->
+    <div class="section-label">ALL MODELS COMPARISON</div>
+    <div class="models-table-card">
+      <table class="models-table" id="modelsTable"></table>
+    </div>
+
+  </section>
+
+  <!-- ════════════════════════
+       INFO SECTION (AQI Guide)
+  ════════════════════════ -->
+  <section class="info-section">
+    <div class="info-inner">
+      <div class="section-label" style="margin-bottom:28px">AQI REFERENCE GUIDE</div>
+      <div class="aqi-bands-grid" id="aqiBandsGrid"></div>
+      <div class="pollutant-ref-grid">
+        <div class="pref-card">
+          <div class="pref-title">🌫️ PM2.5</div>
+          <div class="pref-desc">Fine particles &lt;2.5µm — penetrate deep into lungs. Safe: &lt;60 µg/m³</div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-title">💨 PM10</div>
+          <div class="pref-desc">Coarse particles &lt;10µm — cause respiratory issues. Safe: &lt;100 µg/m³</div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-title">🟤 NO₂</div>
+          <div class="pref-desc">Nitrogen dioxide — from vehicle emissions. Safe: &lt;80 µg/m³</div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-title">🟡 SO₂</div>
+          <div class="pref-desc">Sulphur dioxide — from industrial sources. Safe: &lt;80 µg/m³</div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-title">⚫ CO</div>
+          <div class="pref-desc">Carbon monoxide — colourless toxic gas. Safe: &lt;2.0 mg/m³</div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-title">🔵 O₃</div>
+          <div class="pref-desc">Ground-level ozone — causes chest pain. Safe: &lt;100 µg/m³</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="footer-brand">AQI INTELLIGENCE</div>
+    <div class="footer-txt">Open Elective Project · Machine Learning · Python Flask · Scikit-Learn</div>
+    <div class="footer-stack">
+      <span>Ridge Regression</span><span>Random Forest</span><span>Gradient Boosting</span>
+      <span>Decision Tree</span><span>KNN</span><span>Linear Regression</span>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
